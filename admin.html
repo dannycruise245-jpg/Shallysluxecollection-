@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Dashboard - ShallysLuxeCollections</title>
+
+    <!-- ===== INLINED STYLES ===== -->
+    <style>
+        :root {
+            --primary: #ff69b4;
+            --secondary: #fff0f5;
+            --success: #25D366;
+            --danger: #e74c3c;
+            --dark: #2c3e50;
+            --light: #f8f9fa;
+        }
+
+        * { margin:0; padding:0; box-sizing:border-box; font-family: 'Segoe UI', Tahoma, sans-serif; }
+
+        body.admin-body { background: var(--secondary); }
+
+        .login-screen { height:100vh; display:flex; justify-content:center; align-items:center; }
+        .login-box { background:white; padding:40px; border-radius:20px; width:90%; max-width:400px; text-align:center; }
+        .login-box h2 { color:var(--primary); margin-bottom:20px; }
+        .login-box input { width:100%; padding:15px; margin:10px 0; border:2px solid #ddd; border-radius:10px; font-size:16px; }
+        .login-box button { width:100%; padding:15px; background:var(--primary); color:white; border:none; border-radius:10px; font-size:16px; cursor:pointer; margin-top:10px; }
+        #login-error { color: var(--danger); margin-top:10px; }
+
+        .dashboard { display:flex; min-height:100vh; }
+        .sidebar { width:250px; background:var(--primary); color:white; padding:30px 20px; }
+        .sidebar h3 { margin-bottom:30px; padding-bottom:20px; border-bottom:1px solid #fff; }
+        .sidebar nav a { display:block; padding:15px; color:white; text-decoration:none; border-radius:10px; margin-bottom:5px; transition:0.3s; }
+        .sidebar nav a.active, .sidebar nav a:hover { background:white; color:var(--primary); }
+        .admin-main { flex:1; padding:30px; background: var(--secondary); overflow-y:auto; }
+        .admin-section h2 { margin-bottom:20px; color:var(--dark); }
+        .admin-products-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(200px, 1fr)); gap:20px; }
+        .admin-product-card { background:white; border-radius:15px; overflow:hidden; position:relative; box-shadow:0 5px 10px rgba(0,0,0,0.1);}
+        .admin-product-card img { width:100%; height:150px; object-fit:cover; }
+        .admin-product-info { padding:15px; }
+        .status-badge { position:absolute; top:10px; right:10px; padding:5px 10px; border-radius:20px; font-size:12px; font-weight:bold; }
+        .status-available { background:#d4edda; color:#155724; }
+        .status-sold { background:#f8d7da; color:#721c24; }
+        .edit-btn { position:absolute; top:10px; left:10px; background:white; border:none; width:35px; height:35px; border-radius:50%; cursor:pointer; display:flex; align-items:center; justify-content:center; }
+
+        .form-group { margin-bottom:20px; }
+        .form-group label { display:block; margin-bottom:8px; font-weight:600; color:var(--dark); }
+        .form-group input, .form-group select, .form-group textarea { width:100%; padding:12px; border:2px solid #ddd; border-radius:8px; font-size:14px; }
+
+        .preview-img { max-width:200px; margin-top:10px; border-radius:10px; display:none; }
+
+        .btn-primary { background:var(--primary); color:white; border:none; padding:15px 30px; border-radius:10px; cursor:pointer; font-size:16px; }
+        .btn-danger { background:var(--danger); color:white; border:none; padding:15px 30px; border-radius:10px; cursor:pointer; font-size:16px; margin-left:10px; }
+
+        .hidden { display:none !important; }
+
+        /* Modal */
+        .modal { display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.8); z-index:1000; justify-content:center; align-items:center; }
+        .modal-content { background:white; padding:30px; border-radius:20px; max-width:500px; width:90%; position:relative; text-align:center; }
+        .modal-content img { width:100%; border-radius:10px; margin-bottom:20px; }
+        .close { position:absolute; top:15px; right:20px; font-size:30px; cursor:pointer; color:#999; }
+
+        @media(max-width:768px) {
+            .dashboard { flex-direction:column; }
+            .sidebar { width:100%; padding:15px; }
+            .sidebar nav { display:flex; overflow-x:auto; }
+            .sidebar nav a { white-space:nowrap; }
+        }
+    </style>
+
+    <!-- ===== FIREBASE CDN ===== -->
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-storage-compat.js"></script>
+</head>
+<body class="admin-body">
+
+    <!-- Login Screen -->
+    <div id="login-screen" class="login-screen">
+        <div class="login-box">
+            <h2>Admin Login</h2>
+            <input type="email" id="login-email" placeholder="Email" value="dannycruise245@gmail.com">
+            <input type="password" id="login-password" placeholder="Password" value="Oladeji@15">
+            <button onclick="login()">Login</button>
+            <p id="login-error"></p>
+        </div>
+    </div>
+
+    <!-- Dashboard -->
+    <div id="dashboard" class="dashboard hidden">
+        <aside class="sidebar">
+            <h3>Admin Panel</h3>
+            <nav>
+                <a href="#" class="active" onclick="showSection('products')">Products</a>
+                <a href="#" onclick="showSection('add-product')">Add Product</a>
+                <a href="#" onclick="showSection('settings')">Store Settings</a>
+                <a href="#" onclick="logout()">Logout</a>
+            </nav>
+        </aside>
+
+        <main class="admin-main">
+            <!-- Products -->
+            <section id="products-section" class="admin-section">
+                <h2>My Products <span id="product-count">(0)</span></h2>
+                <div id="admin-products-grid" class="admin-products-grid"></div>
+            </section>
+
+            <!-- Add Product -->
+            <section id="add-product-section" class="admin-section hidden">
+                <h2>Add New Product</h2>
+                <form id="add-product-form">
+                    <div class="form-group">
+                        <label>Product Name</label>
+                        <input type="text" id="prod-name" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Price (₦)</label>
+                        <input type="number" id="prod-price" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Category</label>
+                        <select id="prod-category">
+                            <option value="clothes">Clothes</option>
+                            <option value="shoes">Shoes</option>
+                            <option value="accessories">Accessories</option>
+                            <option value="other">Other</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Description</label>
+                        <textarea id="prod-desc" rows="3"></textarea>
+                    </div>
+                    <div class="form-group">
+                        <label>Product Image</label>
+                        <input type="file" id="prod-image" accept="image/*" required>
+                        <img id="image-preview" class="preview-img">
+                    </div>
+                    <button type="submit" class="btn-primary">Upload Product</button>
+                </form>
+            </section>
+
+            <!-- Store Settings -->
+            <section id="settings-section" class="admin-section hidden">
+                <h2>Store Settings</h2>
+                <form id="settings-form">
+                    <div class="form-group">
+                        <label>Store Name</label>
+                        <input type="text" id="store-name-input" value="ShallysLuxeCollections">
+                    </div>
+                    <div class="form-group">
+                        <label>WhatsApp Number</label>
+                        <input type="text" id="whatsapp-input" value="09046428353">
+                    </div>
+                    <div class="form-group">
+                        <label>Store Logo</label>
+                        <input type="file" id="logo-input" accept="image/*">
+                    </div>
+                    <button type="submit" class="btn-primary">Save Changes</button>
+                </form>
+            </section>
+        </main>
+    </div>
+
+    <!-- Edit Modal -->
+    <div id="edit-modal" class="modal">
+        <div class="modal-content">
+            <h3>Edit Product</h3>
+            <input type="hidden" id="edit-id">
+            <div class="form-group">
+                <label>Name</label>
+                <input type="text" id="edit-name">
+            </div>
+            <div class="form-group">
+                <label>Price (₦)</label>
+                <input type="number" id="edit-price">
+            </div>
+            <div class="form-group">
+                <label>Status</label>
+                <select id="edit-status">
+                    <option value="available">Available</option>
+                    <option value="sold">Sold Out</option>
+                </select>
+            </div>
+            <button onclick="saveEdit()" class="btn-primary">Save Changes</button>
+            <button onclick="deleteProduct()" class="btn-danger">Delete Product</button>
+        </div>
+    </div>
+
+    <!-- ===== INLINED SCRIPTS ===== -->
+    <script>
+        // ===== FIREBASE CONFIG =====
+        const firebaseConfig = {
+            apiKey: "AIzaSyBA94_hnBkneCnuwwDxDufjvTOfP0i6MWQ",
+            authDomain: "shallysluxecollections.firebaseapp.com",
+            projectId: "shallysluxecollections",
+            storageBucket: "shallysluxecollections.appspot.com",
+            messagingSenderId: "595060261686",
+            appId: "1:595060261686:web:19ca06c20ff9c7bbbce997"
+        };
+
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.firestore();
+        const storage = firebase.storage();
+        const auth = firebase.auth();
+
+        // ===== AUTH STATE =====
+        auth.onAuthStateChanged((user) => {
+            if(user){
+                document.getElementById('login-screen').classList.add('hidden');
+                document.getElementById('dashboard').classList.remove('hidden');
+                loadAdminProducts();
+            } else {
+                document.getElementById('login-screen').classList.remove('hidden');
+                document.getElementById('dashboard').classList.add('hidden');
+            }
+        });
+
+        // ===== LOGIN & LOGOUT =====
+        function login(){
+            const email = document.getElementById('login-email').value;
+            const password = document.getElementById('login-password').value;
+            auth.signInWithEmailAndPassword(email,password)
+                .catch(e=>document.getElementById('login-error').textContent=e.message);
+        }
+
+        function logout(){ auth.signOut(); }
+
+        // ===== NAVIGATION =====
+        function showSection(section){
+            document.querySelectorAll('.admin-section').forEach(s=>s.classList.add('hidden'));
+            if(section==='products') document.getElementById('products-section').classList.remove('hidden');
+            else if(section==='add-product') document.getElementById('add-product-section').classList.remove('hidden');
+            else if(section==='settings') document.getElementById('settings-section').classList.remove('hidden');
+
+            document.querySelectorAll('.sidebar nav a').forEach(a=>a.classList.remove('active'));
+            event.target.classList.add('active');
+        }
+
+        // ===== LOAD PRODUCTS =====
+        function loadAdminProducts(){
+            db.collection('products').orderBy('createdAt','desc').onSnapshot(snap=>{
+                const grid = document.getElementById('admin-products-grid');
+                document.getElementById('product-count').textContent=`(${snap.size})`;
+                if(snap.empty) grid.innerHTML='<p>No products yet.</p>';
+                else {
+                    grid.innerHTML='';
+                    snap.forEach(doc=>{
+                        const p=doc.data();
+                        const div=document.createElement('div');
+                        div.className='admin-product-card';
+                        div.innerHTML=`<img src="${p.imageUrl}" alt="${p.name}"><button class="edit-btn" onclick="openEdit('${doc.id}')">✏️</button><span class="status-badge status-${p.status}">${p.status}</span><div class="admin-product-info"><h4>${p.name}</h4><p>₦${p.price.toLocaleString()}</p></div>`;
+                        grid.appendChild(div);
+                    });
+                }
+            });
+        }
+
+        // ===== ADD PRODUCT =====
+        document.getElementById('prod-image').addEventListener('change',e=>{
+            const file=e.target.files[0];
+            if(file){const r=new FileReader();r.onload=e=>{document.getElementById('image-preview').src=e.target.result; document.getElementById('image-preview').style.display='block';}; r.readAsDataURL(file);}
+        });
+
+        document.getElementById('add-product-form').addEventListener('submit', async e=>{
+            e.preventDefault();
+            const name=document.getElementById('prod-name').value;
+            const price=parseFloat(document.getElementById('prod-price').value);
+            const category=document.getElementById('prod-category').value;
+            const desc=document.getElementById('prod-desc').value;
+            const file=document.getElementById('prod-image').files[0];
+            if(!file){alert('Select image'); return;}
+            const ref=storage.ref(`products/${Date.now()}_${file.name}`);
+            await ref.put(file);
+            const url=await ref.getDownloadURL();
+            await db.collection('products').add({name,price,category,description:desc,imageUrl:url,status:'available',createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+            document.getElementById('add-product-form').reset();
+            document.getElementById('image-preview').style.display='none';
+            alert('Product added!'); showSection('products');
+        });
+
+        // ===== EDIT PRODUCT =====
+        let editingId=null;
+        function openEdit(id){ editingId=id; db.collection('products').doc(id).get().then(doc=>{const d=doc.data();document.getElementById('edit-id').value=id;document.getElementById('edit-name').value=d.name;document.getElementById('edit-price').value=d.price;document.getElementById('edit-status').value=d.status;document.getElementById('edit-modal').style.display='flex';}); }
+        function saveEdit(){ const name=document.getElementById('edit-name').value; const price=parseFloat(document.getElementById('edit-price').value); const status=document.getElementById('edit-status').value; db.collection('products').doc(editingId).update({name,price,status,updatedAt:firebase.firestore.FieldValue.serverTimestamp()}).then(()=>{document.getElementById('edit-modal').style.display='none'; alert('Product updated!');}); }
+        function deleteProduct(){ if(!confirm('Are you sure?')) return; db.collection('products').doc(editingId).delete().then(()=>{document.getElementById('edit-modal').style.display='none'; alert('Product deleted!');}); }
+
+        document.querySelector('#edit-modal').addEventListener('click', e=>{if(e.target.id==='edit-modal') document.getElementById('edit-modal').style.display='none';});
+
+        // ===== STORE SETTINGS =====
+        function loadSettings(){ db.collection('settings').doc('store').get().then(doc=>{if(doc.exists){const d=doc.data();document.getElementById('store-name-input').value=d.name||'';document.getElementById('whatsapp-input').value=d.whatsapp||'';} }); }
+        document.getElementById('settings-form').addEventListener('submit', async e=>{e.preventDefault(); const name=document.getElementById('store-name-input').value; const whatsapp=document.getElementById('whatsapp-input').value; const logo=document.getElementById('logo-input').files[0]; let update={name,whatsapp}; if(logo){const ref=storage.ref(`settings/logo_${Date.now()}`); await ref.put(logo); update.logo=await ref.getDownloadURL();} await db.collection('settings').doc('store').set(update,{merge:true}); alert('Settings saved!'); });
+    </script>
+
+</body>
+</html>

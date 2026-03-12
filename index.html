@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ShallysLuxeCollections - Shop Now</title>
+
+<!-- ===== INLINED CSS ===== -->
+<style>
+/* ===== RESET & BASE ===== */
+* {margin:0; padding:0; box-sizing:border-box;}
+body {font-family:'Segoe UI', Tahoma, sans-serif; background:#fff; color:#333;}
+a {text-decoration:none;}
+
+/* ===== COLORS ===== */
+:root {
+  --primary: #ff69b4; /* pink */
+  --secondary: #fff; /* white */
+  --success: #25D366;
+  --danger: #e74c3c;
+  --dark: #333;
+  --light: #fff;
+}
+
+/* ===== HEADER ===== */
+.store-header {
+  background: linear-gradient(135deg, var(--primary), #ff85c1);
+  color: var(--light);
+  padding:20px;
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  position:sticky;
+  top:0;
+  z-index:100;
+}
+
+.logo {display:flex; align-items:center; gap:15px;}
+.logo img {width:50px; height:50px; border-radius:50%; border:3px solid white; object-fit:cover;}
+.logo h1 {font-size:22px;}
+.contact-btn a {
+  background: var(--success);
+  color: white;
+  padding:12px 20px;
+  border-radius:25px;
+  display:flex; align-items:center; gap:8px;
+}
+
+/* ===== SEARCH & FILTER ===== */
+.search-bar {
+  padding:15px;
+  display:flex;
+  gap:10px;
+  justify-content:center;
+  flex-wrap:wrap;
+  background:#ffe6f0;
+}
+.search-bar input, .search-bar select {
+  padding:12px;
+  border:2px solid #ffb6c1;
+  border-radius:8px;
+  font-size:14px;
+}
+.search-bar input {flex:1 1 200px;}
+
+/* ===== PRODUCTS GRID ===== */
+.products-container {padding:20px; max-width:1200px; margin:0 auto;}
+.products-grid {
+  display:grid;
+  grid-template-columns: repeat(auto-fill,minmax(250px,1fr));
+  gap:20px;
+}
+
+.product-card {
+  background: var(--light);
+  border-radius:15px;
+  overflow:hidden;
+  box-shadow:0 5px 15px rgba(0,0,0,0.1);
+  transition: transform 0.3s;
+  cursor:pointer;
+}
+.product-card:hover {transform: translateY(-5px);}
+.product-card img {width:100%; height:250px; object-fit:cover;}
+.product-info {padding:15px;}
+.product-info h3 {font-size:16px; margin-bottom:8px; color:var(--dark);}
+.price {color:var(--primary); font-size:18px; font-weight:bold;}
+.price::before {content:"₦";}
+.sold-out {opacity:0.6; position:relative;}
+.sold-out::after {
+  content:"SOLD OUT";
+  position:absolute;
+  top:50%;
+  left:50%;
+  transform:translate(-50%, -50%);
+  background: var(--danger);
+  color:white;
+  padding:10px 20px;
+  font-weight:bold;
+  border-radius:5px;
+}
+
+/* ===== MODAL ===== */
+.modal {
+  display:none;
+  position:fixed;
+  top:0; left:0;
+  width:100%; height:100%;
+  background:rgba(0,0,0,0.8);
+  z-index:1000;
+  justify-content:center;
+  align-items:center;
+}
+.modal-content {
+  background:white;
+  padding:30px;
+  border-radius:20px;
+  max-width:500px;
+  width:90%;
+  position:relative;
+  text-align:center;
+}
+.modal-content img {width:100%; border-radius:10px; margin-bottom:20px;}
+.close {position:absolute; top:15px; right:20px; font-size:30px; cursor:pointer; color:#999;}
+.order-btn {background: var(--success); color:white; border:none; padding:15px 40px; border-radius:30px; font-size:16px; cursor:pointer; margin-top:20px; width:100%;}
+
+/* ===== FOOTER ===== */
+footer {text-align:center; padding:30px; color:#666; background:#ffe6f0; margin-top:20px;}
+
+/* ===== MOBILE ===== */
+@media(max-width:768px){
+  .products-grid {grid-template-columns: repeat(1,1fr); gap:15px;}
+  .search-bar {flex-direction:column;}
+}
+</style>
+
+<!-- ===== FIREBASE ===== -->
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-storage-compat.js"></script>
+</head>
+
+<body>
+<!-- HEADER -->
+<header class="store-header">
+  <div class="logo">
+    <img src="https://via.placeholder.com/50" alt="Logo" id="store-logo">
+    <h1 id="store-name">ShallysLuxeCollections</h1>
+  </div>
+  <div class="contact-btn">
+    <a href="https://wa.me/2349046428353" target="_blank"><i class="fab fa-whatsapp"></i> Order Now</a>
+  </div>
+</header>
+
+<!-- SEARCH & FILTER -->
+<div class="search-bar">
+  <input type="text" id="search-input" placeholder="Search products...">
+  <select id="category-filter">
+    <option value="all">All Categories</option>
+    <option value="clothes">Clothes</option>
+    <option value="shoes">Shoes</option>
+    <option value="accessories">Accessories</option>
+  </select>
+</div>
+
+<!-- PRODUCTS GRID -->
+<main class="products-container">
+  <div id="products-grid" class="products-grid">
+    <div class="loading">Loading products...</div>
+  </div>
+</main>
+
+<!-- PRODUCT MODAL -->
+<div id="product-modal" class="modal">
+  <div class="modal-content">
+    <span class="close">&times;</span>
+    <img id="modal-img" src="" alt="">
+    <h2 id="modal-name"></h2>
+    <p class="price" id="modal-price"></p>
+    <p id="modal-desc"></p>
+    <button class="order-btn" onclick="orderNow()"><i class="fab fa-whatsapp"></i> Order on WhatsApp</button>
+  </div>
+</div>
+
+<!-- FOOTER -->
+<footer>
+  <p>&copy; 2026 ShallysLuxeCollections. All rights reserved.</p>
+</footer>
+
+<!-- ===== INLINED JS ===== -->
+<script>
+// Firebase config
+const firebaseConfig = {
+  apiKey: "AIzaSyBA94_hnBkneCnuwwDxDufjvTOfP0i6MWQ",
+  authDomain: "shallysluxecollections.firebaseapp.com",
+  projectId: "shallysluxecollections",
+  storageBucket: "shallysluxecollections.firebasestorage.app",
+  messagingSenderId: "595060261686",
+  appId: "1:595060261686:web:19ca06c20ff9c7bbbce997"
+};
+firebase.initializeApp(firebaseConfig);
+const db = firebase.firestore();
+let products = [];
+let currentProduct = null;
+
+// Load products
+function loadProducts(){
+  db.collection('products').orderBy('createdAt','desc').onSnapshot(snap=>{
+    products=[];
+    snap.forEach(doc=>{
+      products.push({id:doc.id, ...doc.data()});
+    });
+    displayProducts(products);
+  });
+}
+
+// Display products
+function displayProducts(items){
+  const grid=document.getElementById('products-grid');
+  if(items.length===0){
+    grid.innerHTML='<div class="loading">No products available yet.</div>';
+    return;
+  }
+  grid.innerHTML=items.map(p=>`
+    <div class="product-card ${p.status==='sold'?'sold-out':''}" onclick="openProduct('${p.id}')">
+      <img src="${p.imageUrl}" alt="${p.name}">
+      <div class="product-info">
+        <h3>${p.name}</h3>
+        <p class="price">${p.price.toLocaleString()}</p>
+        <small>${p.category}</small>
+      </div>
+    </div>`).join('');
+}
+
+// Search & filter
+document.getElementById('search-input').addEventListener('input', e=>{
+  const search=e.target.value.toLowerCase();
+  const cat=document.getElementById('category-filter').value;
+  const filtered=products.filter(p=>p.name.toLowerCase().includes(search) && (cat==='all'||p.category===cat));
+  displayProducts(filtered);
+});
+document.getElementById('category-filter').addEventListener('change', e=>{
+  const cat=e.target.value;
+  const search=document.getElementById('search-input').value.toLowerCase();
+  const filtered=products.filter(p=>{
+    const matchesCat=cat==='all'||p.category===cat;
+    const matchesSearch=p.name.toLowerCase().includes(search);
+    return matchesCat&&matchesSearch;
+  });
+  displayProducts(filtered);
+});
+
+// Modal
+function openProduct(id){
+  currentProduct=products.find(p=>p.id===id);
+  if(!currentProduct) return;
+  document.getElementById('modal-img').src=currentProduct.imageUrl;
+  document.getElementById('modal-name').textContent=currentProduct.name;
+  document.getElementById('modal-price').textContent='₦'+currentProduct.price.toLocaleString();
+  document.getElementById('modal-desc').textContent=currentProduct.description||'';
+  document.getElementById('product-modal').style.display='flex';
+}
+document.querySelector('.close').addEventListener('click',()=>document.getElementById('product-modal').style.display='none');
+document.getElementById('product-modal').addEventListener('click',e=>{if(e.target.id==='product-modal') document.getElementById('product-modal').style.display='none';});
+
+// WhatsApp order
+function orderNow(){
+  if(!currentProduct) return;
+  const msg=`Hello! I'm interested in buying ${currentProduct.name} for ₦${currentProduct.price.toLocaleString()}. Is it still available?`;
+  window.open('https://wa.me/2349046428353?text='+encodeURIComponent(msg),'_blank');
+}
+
+// Initialize
+document.addEventListener('DOMContentLoaded', loadProducts);
+</script>
+
+<!-- Font Awesome CDN -->
+<script src="https://kit.fontawesome.com/a076d05399.js" crossorigin="anonymous"></script>
+</body>
+</html>
